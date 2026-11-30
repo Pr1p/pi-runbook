@@ -1,7 +1,8 @@
 # 进程间通信协议：JSONL 与 CBOR
 
-> 状态：初版
-> 本文回答：为什么 pi 本地用 JSONL、远程用 CBOR，以及这套选择背后的通用工程原理。
+> 状态：通用传输原理有效；上游包已演进（核对于 `8d91521bf`，2026-12-01）
+> 上游演进提示：本地 `pi --mode rpc` 的 JSONL 协议与本文的流式传输原理仍然成立；但早期 `b7bb00b` 中的远程会话包 `packages/protocol` / `packages/client` / `packages/server` 已被移除，跨进程对象通信与热重载由 [`@earendil-works/chord`](chord.md) 承接，远端机器执行由 `packages/env`（见 [Pi Durable](durable.md)）承接。
+> 本文回答：为什么本地常用 JSONL、远程/二进制场景常用分帧协议，以及这套选择背后的通用工程原理。
 
 本文是"方法论"而非"pi 专属事实"：它把 [rpc-sdk.md](rpc-sdk.md) 里 pi 的两套接口抽象成可迁移的规律，并用 Claude Code 佐证这不是 pi 独有的选择。
 

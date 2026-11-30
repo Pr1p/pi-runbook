@@ -1,30 +1,33 @@
 # Pi Visual Map：一张图看懂运行时边界
 
-> 状态：初版（基于 main revision `9d2ec7ff`）
-> 本文回答：如果只用一张图理解 Pi，它的中心运行时是什么，周围有哪些能力边界，和“完整产品型 coding agent / 插件化 harness”分别有什么差异。
+> 源码锚点：已对齐上游 `earendil-works/pi` 的 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01）。
+> 本文回答：如果只用一张图理解 Pi，它的中心运行时是什么、周围有哪些能力边界，以及经典 CLI 主线与新一代 Durable/Chord 应用栈如何分工。
 
-这页是视觉入口，不替代 [架构总览](architecture.md)。如果说 `architecture.md` 是源码地图，这页就是“先把脑子里的大图搭起来”。
+这页是视觉入口，不替代 [架构总览](architecture.md)。如果说 `architecture.md` 是 12 个包的源码依赖地图，这页负责先把心智模型搭起来。
 
 ![Pi Agent Harness visual map](assets/pi-visual-map.png)
 
-上图是阅读入口。下面的 Mermaid 版本保留为可维护文本版，方便后续随着源码变化继续调整。
+上图是“中心运行时 + 外围六边界”的概念入口；下面的 Mermaid 版本已按 `8d91521bf` 更新，反映双运行时主线和新增能力包。
 
-## 中心图：Pi 统一运行时
+## 中心图：两条运行时主线与六个外围边界
 
-Pi 可以先理解成一个“可改造的终端 agent 工作台”。中心不是 TUI，也不是某个模型 provider，而是 `AgentSession / AgentHarness` 这条运行时主线：它把模型请求、工具执行、会话状态、事件流和外部入口串起来。
+Pi 不再只是单一的终端 agent CLI，而是围绕**同一套底层能力**展开的两条运行时主线：
+
+- **交互式 CLI 主线（稳定）**：`pi-agent-core` + `pi-coding-agent`（`AgentSession`），适合本地终端、同进程 SDK 与 JSONL RPC。
+- **持久化应用主线（实验）**：`pi-durable` + `chord` + `pi-env`（`Harness`），先落盘再展示，支持崩溃恢复、定时睡眠、外部信号、子 Agent、热重载插件和多端应用（`apps/p2` / `p3` / `p4`）。
 
 ```mermaid
 flowchart LR
-    CENTER["Pi 统一运行时<br/>AgentSession / AgentHarness<br/>把模型、工具、会话、事件串成一次 agent 工作流"]
+    CENTER["Pi 运行时核心<br/>主线 A：AgentSession (pi-agent-core / coding-agent)<br/>主线 B：Durable Harness (pi-durable / chord)"]
 
-    M["1 Model Runtime<br/>pi-ai / providers / auth<br/>模型选择、流式输出、usage、cost"]
-    A["2 Agent Scope<br/>pi-agent-core<br/>loop、turn、tool protocol、steering"]
-    S["3 Session Event Log<br/>SessionStorage<br/>entry tree、branch、compaction、JSONL / SQLite"]
-    T["4 Tool Pipeline<br/>coding-agent tools<br/>read / write / edit / bash、hooks、sandbox"]
-    E["5 Extension Lifecycle<br/>extensions / skills<br/>commands、tools、providers、UI hooks"]
-    H["6 Host / Client Projection<br/>TUI / CLI / SDK / JSONL RPC / CBOR<br/>同一 runtime 投射到不同入口"]
+    M["1 Model Runtime<br/>pi-ai / providers / auth<br/>统一模型目录、流式输出、usage、cost"]
+    A["2 Execution Loop & Tasks<br/>pi-agent-core / pi-durable<br/>turn、steering、checkpoint、sleep、signals、subagents"]
+    S["3 State & Storage<br/>JSONL Session / pi-durable Storage / chord Store<br/>entry tree、typed docs、SQLite / IndexedDB / CF DO"]
+    T["4 Tool & Sandbox Pipeline<br/>coding-agent tools · pi-codemode · pi-mcp · pi-env<br/>文件/bash、QuickJS 沙箱、MCP 客户端、SSH 远端执行"]
+    E["5 Extension & Hot Reload<br/>coding-agent extensions · chord facets/registries<br/>工具、hooks、审批门、运行期热重载"]
+    H["6 Host & Surface Projection<br/>pi-tui · CLI/SDK/JSONL RPC · chord hosts (p2/p3/p4)<br/>终端、Web、原生桌面壳与多进程对象"]
 
-    O["Cross-cutting<br/>telemetry / evals<br/>运行时自述与行为回归"]
+    O["Cross-cutting<br/>pi-schema · pi-telemetry · pi-evals<br/>零 eval 校验、遥测契约、Docker 隔离配对评测"]
 
     M --- CENTER
     A --- CENTER
@@ -42,103 +45,60 @@ flowchart LR
     class O cross;
 ```
 
-读这张图时，先抓三句话：
+读这张图时抓三句话：
 
-1. **Pi 的中心是 runtime，不是 UI。**
+1. **中心是运行时，不是 UI。** 终端 TUI、JSONL RPC、Web 页面、macOS/Windows 原生壳都是运行时之外的投射表面。
+2. **每个边界都可以独立替换。** 模型、工具沙箱（`pi-codemode`）、MCP（`pi-mcp`）、远端执行（`pi-env`）、存储后端（SQLite / JSONL / IndexedDB / Durable Objects）全部按边界拆包。
+3. **`schema / telemetry / evals` 是横切护栏。** 分别守住数据结构契约、运行时观测契约和真实 LLM 行为回归。
 
-   TUI / CLI / RPC / SDK 都只是 runtime 的不同投射方式。
+## 六个边界与横切层对照
 
-2. **Pi 的能力是按边界拆开的。**
+| 编号 | 边界 | 主要源码包（`8d91521bf`） | 解决的问题 | 相关文档 |
+| ---: | --- | --- | --- | --- |
+| 1 | Model Runtime | `pi-ai` | 统一 provider、model catalog、streaming、auth、usage/cost | [AI Package](ai-package.md)、[Model Runtime / Auth](model-runtime-auth.md) |
+| 2 | Execution Loop & Tasks | `pi-agent-core`、`pi-durable` | 内存 loop/steering；以及先落盘再展示的 durable task、睡眠、信号与子 Agent | [Agent Core](agent-core.md)、[Pi Durable](durable.md) |
+| 3 | State & Storage | `coding-agent` session、`pi-durable/storage`、`chord/store` | 追加日志会话树、压缩 checkpoint、typed JSON 文档与多介质持久化 | [Session / Storage](session-storage.md)、[Compaction](compaction.md)、[Pi Durable](durable.md) |
+| 4 | Tool & Sandbox Pipeline | `coding-agent/core/tools`、`pi-codemode`、`pi-mcp`、`pi-env` | 本地工具安全边界、QuickJS-WASM 脚本工具编排、MCP 接入、SSH 远端 daemon | [工具执行与安全边界](tool-execution-safety.md)、[Pi Durable](durable.md) |
+| 5 | Extension & Hot Reload | `coding-agent/core/extensions`、`chord` facets & registries | 扩展注册、hooks、审批门、不重启热重载插件 | [扩展系统](extensions.md)、[Chord](chord.md) |
+| 6 | Host & Surface Projection | `pi-tui`、`coding-agent/modes`、`chord`、`apps/p2~p4` | TUI、SDK、JSONL RPC，以及跨进程 client/server/worker 对象应用 | [TUI Engine](tui-engine.md)、[RPC / SDK](rpc-sdk.md)、[Chord](chord.md) |
+| — | Cross-cutting | `pi-schema`、`pi-telemetry`、`pi-evals` | 零 `eval` schema 校验、遥测契约、Docker 隔离配对消融与文档审计 | [Telemetry](telemetry.md)、[行为评测](evals.md) |
 
-   模型、agent loop、session、tool、extension、host/client 都能分别理解、分别替换。
-
-3. **Telemetry / evals 是横切层。**
-
-   它们不直接“做任务”，而是帮助 runtime 可观察、可回归、可维护。
-
-## 六个边界分别看什么
-
-| 编号 | 边界 | 主要源码包 | 解决的问题 | 相关文档 |
-|---:|---|---|---|---|
-| 1 | Model Runtime | `pi-ai` | 统一 provider、model、streaming、auth、usage/cost | [AI Package](ai-package.md)、[Model Runtime / Auth](model-runtime-auth.md) |
-| 2 | Agent Scope | `pi-agent-core` | agent loop、事件流、tool call 协议、steering、harness | [Agent Core](agent-core.md)、[架构总览](architecture.md) |
-| 3 | Session Event Log | `pi-agent-core` session、`session-backends/sqlite-node` | 会话树、分支、压缩、恢复、搜索、存储 backend | [Session / Storage](session-storage.md)、[Session Backend](session-backend.md) |
-| 4 | Tool Pipeline | `pi-coding-agent/core/tools` | 文件读写、bash、edit、hooks、truncation、mutation queue、安全边界 | [Tool Execution / Safety](tool-execution-safety.md) |
-| 5 | Extension Lifecycle | `pi-coding-agent` extensions | commands、tools、providers、UI hooks、skills、生命周期 | [Extension System](extensions.md) |
-| 6 | Host / Client Projection | `pi-tui`、`pi-client`、`pi-server`、`pi-protocol`、`coding-agent/modes` | TUI、CLI、SDK、JSONL RPC、CBOR remote session | [RPC / SDK](rpc-sdk.md)、[Inter-process protocols](protocol-transport.md)、[TUI Engine](tui-engine.md) |
-| — | Cross-cutting | `pi-telemetry`、`pi-evals` | span schema、adapter contract、行为回归 | [Telemetry](telemetry.md)、[Evals](evals.md) |
-
-## 和其他 agent 形态怎么对照
-
-下面这张表不是产品评测，而是帮助定位“Pi 处在什么生态位”。
-
-| 核心维度 | 产品型 coding agent | Pi | 插件化 harness / agent 搭建平台 |
-|---|---|---|---|
-| 产品形态 | 开箱即用的完整工具 | 极简、可改造的终端 agent 工作台 | 以插件和 preset 组合 agent 系统 |
-| 默认能力 | 官方组织好模型、工具、会话和交互 | 默认提供 `read` / `write` / `edit` / `bash` 等 coding tools | 由 profile、preset、插件组合能力 |
-| 主要使用者 | 想直接完成开发任务的用户 | 想定制个人终端工作流、研究 agent runtime 的开发者 | 想实验或搭建 agent 系统的开发者 |
-| 扩展方向 | 在统一产品里增加能力 | 从小核心向外扩展，能替换 runtime 边界 | 替换和重组组成部分 |
-| 学习重点 | 怎么高效使用产品 | 怎么拆分 agent runtime、session、tool、protocol | 怎么设计插件协议、preset、scope 和生命周期 |
-
-Pi 的位置有点微妙：它不是“只有库没有产品”，因为 `pi-coding-agent` 已经能作为 CLI/TUI 使用；但它也不是把所有东西封死的完整产品，因为 `agent-core`、`ai`、`protocol`、`client/server`、`session-backends` 都在表达“可以被拿出去重新组合”。
-
-## 数据流图：一次 prompt 怎么穿过 Pi
+## 数据流对照：CLI 内存主线 vs Durable 落盘主线
 
 ```mermaid
 sequenceDiagram
-    participant U as User / Host
-    participant P as TUI / CLI / RPC / SDK
-    participant S as AgentSession
-    participant H as AgentHarness
-    participant M as pi-ai provider
-    participant T as Tool Pipeline
-    participant DB as SessionStorage
-    participant OBS as Telemetry
+    participant U as User / Host Surface
+    participant R as Runtime (AgentSession / Durable Harness)
+    participant DB as Storage (JSONL / SQLite / DO)
+    participant M as pi-ai Provider
+    participant T as Tools / Codemode / MCP / pi-env
 
-    U->>P: prompt / command
-    P->>S: submit work
-    S->>H: build context + run
-    H->>OBS: startSpan("pi.harness.run")
-    H->>M: stream request
-    M-->>H: assistant deltas / tool calls
-    H->>T: execute tool calls
-    T-->>H: tool results
-    H->>DB: append message / record / fact
-    DB-->>S: durable acceptance
-    S-->>P: event stream / snapshot
-    P-->>U: render / JSONL / CBOR update
+    U->>R: submit prompt / command
+    alt 主线 B (pi-durable)：先提交后可见
+        R->>DB: atomic commit (entry + doc + pi.generation task)
+        DB-->>R: durability receipt
+    end
+    R->>M: stream request
+    M-->>R: assistant deltas / tool calls
+    R->>T: execute tool calls (local / WASM / MCP / SSH)
+    T-->>R: tool results
+    R->>DB: persist entry / checkpoint / usage
+    R-->>U: event stream / live view update
 ```
 
-这张图把几个常见误解拆开：
+几条不变的底层原则：
 
-- **模型不是中心。** 模型只是 runtime 里的一段调用。
-- **工具不是直接暴露给用户。** 工具经过 agent loop、hooks、安全边界和 session write。
-- **session 不是聊天数组。** 它是 append-only event log / tree，再投影成模型上下文。
-- **UI 不是核心。** TUI、JSONL、CBOR 都是在同一套 runtime 之外做投射。
+- **模型不是中心**：模型只是一次流式调用；状态、工具、重试、压缩、暂停/唤醒都归运行时管。
+- **会话不是普通数组**：而是 append-only 记录（配 reset / compaction checkpoint 投影出模型上下文）。
+- **主线 B 更进一步把“持久化提交”放到展示之前**：任何视图只能看到已落盘提交的状态，崩溃或进程驱逐后按 checkpoint 续跑。
 
-## 什么时候看哪张图
+## 什么时候看哪篇文档
 
 | 你现在困惑的是 | 先看 |
-|---|---|
-| “Pi 到底是什么层级？” | 本页中心图 |
-| “每个 package 负责什么？” | [架构总览](architecture.md) |
-| “为什么 session 这么复杂？” | [Session / Storage](session-storage.md) |
-| “SQLite backend 为什么单独拆？” | [Session Backend](session-backend.md) |
-| “外部 UI / IDE 怎么接 Pi？” | [RPC / SDK](rpc-sdk.md)、[Inter-process protocols](protocol-transport.md) |
-| “怎么观察 agent runtime？” | [Telemetry](telemetry.md) |
-
-## 当前理解
-
-Pi 最适合用“runtime 边界”来理解，而不是用“一个终端应用”来理解。
-
-更具体一点：
-
-- `pi-coding-agent` 是能直接用的产品层；
-- `pi-agent-core` 是 agent runtime；
-- `pi-ai` 是模型适配层；
-- `pi-tui` 是终端渲染层；
-- `pi-protocol / pi-client / pi-server` 是远程会话边界；
-- `session-backends` 是持久化边界；
-- `telemetry / evals` 是维护 runtime 的横切能力。
-
-掌握这张图之后，再读源码就不容易迷路：看到一个文件时，先问它在六个边界里的哪一格，而不是一上来就追所有函数调用。
+| --- | --- |
+| “12 个包各自做什么、谁依赖谁？” | [架构总览](architecture.md) |
+| “CLI 里的内存 agent loop 怎么运转？” | [Agent Core](agent-core.md)、[Coding Agent](coding-agent.md) |
+| “Pi 怎么做到不重启热重载、跨进程共享对象？” | [Chord 对象运行时](chord.md) |
+| “崩溃恢复、人工审批暂停、后台子 Agent 怎么做成状态机？” | [Pi Durable](durable.md) |
+| “怎么用受控实验验证提示词和文档到底有没有用？” | [行为评测](evals.md) |
+| “旧版 `protocol/client/server` 和 `session-backends` 去哪了？” | [SQLite Session Backend](session-backend.md)、[进程间通信协议](protocol-transport.md) |

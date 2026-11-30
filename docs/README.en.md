@@ -36,26 +36,28 @@ For understanding how the agent actually runs:
 
 After this path, you should understand how model output becomes tool execution, how results return to context, and where core runtime, product policy, and extensions are separated.
 
-### 3. Study state, memory, and observability
+### 3. Study state, durable execution, and observability
 
-For long-running tasks, branching, compaction, evals, and telemetry:
+For long-running tasks, branching, compaction, crash recovery, evals, and telemetry:
 
 1. [Session / Storage](session-storage.md)
-2. [SQLite Session Backend](session-backend.md)
+2. [Pi Durable](durable.md) (commit-before-show durable harness, sleeps/signals, subagents, storage backends)
 3. [Compaction](compaction.md)
 4. [Telemetry](telemetry.md)
 5. [Evals](evals.en.md)
+6. [SQLite Session Backend](session-backend.md) (historical note; superseded by `pi-durable`)
 
-After this path, you should understand how Pi stores history, how it keeps working after context grows too large, and how runtime behavior can be observed and regression-tested.
+After this path, you should understand how Pi stores history, how it survives long contexts and process crashes, and how runtime behavior is observed and tested.
 
-### 4. Embed Pi into another system
+### 4. Embed Pi or build multi-surface apps
 
-For IDEs, web UIs, remote agent services, or custom products:
+For IDEs, web UIs, hot-reloading multi-process apps, or custom products:
 
 1. [RPC / SDK](rpc-sdk.md)
-2. [Inter-process protocols](protocol-transport.md)
-3. [TUI Engine](tui-engine.md)
-4. [Model Runtime / Auth](model-runtime-auth.md)
+2. [Chord object runtime](chord.md) (cross-process objects, contracts, transactional docs, hot reload)
+3. [Inter-process protocols](protocol-transport.md) (JSONL / framed transport principles; former CBOR packages superseded by Chord)
+4. [TUI Engine](tui-engine.md)
+5. [Model Runtime / Auth](model-runtime-auth.md)
 
 After this path, you should understand how humans use Pi, how programs drive Pi, and when to choose SDK, local JSONL RPC, remote CBOR protocol, or the TUI layer.
 
@@ -111,7 +113,9 @@ After this path, you should understand why Pi uses `lgtmi` / `lgtm` gates, what 
 - [Extension System](extensions.en.md)
 - [Tool Execution / Safety](tool-execution-safety.md)
 - [Session / Storage](session-storage.md)
-- [SQLite Session Backend](session-backend.md)
+- [Pi Durable](durable.md)
+- [Chord object runtime](chord.md)
+- [SQLite Session Backend](session-backend.md) (historical)
 - [Compaction](compaction.md)
 - [Model Runtime / Auth](model-runtime-auth.md)
 - [Telemetry](telemetry.md)

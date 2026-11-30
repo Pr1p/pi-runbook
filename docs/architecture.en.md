@@ -2,74 +2,61 @@
 
 Language: [中文](architecture.md) | English
 
-Pi is organized as a monorepo, but the important fact is not the directory count. The useful question is which package owns a decision and which package is deliberately kept unaware of it.
+> Source anchor: verified against upstream `earendil-works/pi` commit [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914) (2026-12-01, v1.7.0 era).
+
+Pi is an npm workspaces monorepo with **12 packages under `packages/`** plus multi-surface apps under **`apps/`** (`p2`, `p3`, `p4`, and native macOS/Windows shells). The important architectural fact is not the package count, but that Pi now runs **two parallel runtime tracks** on top of one shared low-dependency foundation.
 
 ![Pi monorepo map](assets/pi-monorepo-map.png)
 
-## Read the repository as layers
+## Two runtime tracks on a shared foundation (Source fact)
 
 ```text
-shared protocol and model types
-  -> Agent runtime
-  -> coding-agent product layer
-  -> TUI, CLI, RPC, server, and extensions
+Shared leaves & foundation:
+  pi-schema (0 ext) · pi-telemetry (0 ext) · pi-tui · pi-codemode · pi-mcp -> pi-ai
+
+Track A — Interactive CLI stack (stable v1.7.0):
+  pi-ai + pi-schema -> pi-agent-core (0 ext) -> pi-coding-agent (+ tui, codemode, mcp)
+  pi-evals (private dev harness over pi-coding-agent + pi-ai)
+
+Track B — Durable multi-process app stack (experimental):
+  pi-schema + pi-telemetry -> chord (0 ext)
+  chord + pi-ai + pi-codemode + pi-schema + pi-telemetry -> pi-durable
+  chord + pi-durable -> pi-env (0 ext, remote Rust daemon over SSH)
+  -> apps/p2, apps/p3, apps/p4
 ```
 
-The current source tree contains separate packages for the Agent runtime, model integrations, coding-agent composition, terminal UI, evaluation, storage, and server-side transport. Package boundaries may evolve, so the [source index](source-index.en.md) is the versioned reference for the paths discussed here.
+Key structural facts verified from `packages/*/package.json`:
 
-## Dependency direction
+- **Five internal-leaf packages**: `pi-schema`, `pi-telemetry`, `pi-tui`, `pi-codemode`, and `pi-mcp` have zero internal workspace dependencies (`pi-schema` and `pi-telemetry` also have zero external dependencies).
+- **`pi-agent-core` stays minimal**: zero external dependencies, focused on the in-memory loop (`agent-loop.ts`, `agent.ts`, `proxy.ts`, `stream-fn.ts`). Durable execution moved out to `pi-durable`.
+- **`pi-durable` does not depend on `pi-agent-core`**: it builds a commit-before-show task state machine directly over `pi-ai` and `chord` so conversations, tool calls, sleeps, signals, and subagents survive crashes and process evictions.
+- **Former remote/storage packages were superseded**: `packages/protocol`, `packages/client`, `packages/server`, and `packages/session-backends/sqlite-node` (present at `b7bb00b`) were removed. Cross-process objects, contracts, links, and hot-reload plugins now live in `chord`; portable storage backends (Memory, IndexedDB, Node SQLite, Node JSONL, Cloudflare Durable Object SQLite) live in `pi-durable` and `chord/sqlite`.
 
-The intended direction is from generic runtime pieces toward product-specific composition:
+## Negative boundaries: who stays unaware of what
 
-- `pi-ai` owns provider and model protocol concerns;
-- `pi-agent-core` owns turns, tool calls, and lifecycle events;
-- `pi-coding-agent` owns coding tools, sessions, extensions, configuration, and modes;
-- `pi-tui` owns terminal rendering primitives;
-- storage, evals, and server packages provide replaceable surrounding capabilities.
-
-The exact package graph is less important than the information flow. A low-level package should not need to import product policy merely to do its job.
-
-## Who should not know what
-
-| Boundary | It should know | It should not own |
+| Package | Owns | Deliberately unaware of |
 | --- | --- | --- |
-| AI adapter | Provider request/response formats and compatibility | Coding workflow or terminal layout |
-| Agent Core | Turns, context, tool calls, and events | A specific vendor or UI |
-| Coding Agent | Coding tools, sessions, trust, extensions, and modes | Every provider protocol detail |
-| TUI | Components, input, layout, and rendering | Whether a task is semantically complete |
-| Storage backend | Persistence and search mechanics | How the model reasons about a task |
-| Evals | Harness setup and behavioral assertions | Product presentation |
+| `pi-schema` | Zero-eval JSON Schema validation & builders | Network, models, runtime state |
+| `pi-telemetry` | Vendor-neutral span/event/metric contracts | Specific exporters or agent loops |
+| `pi-tui` | Layout, input, differential terminal rendering | LLMs, tools, filesystem, network |
+| `pi-codemode` | QuickJS-WASM sandbox for tool-calling scripts | Whether injected tools are local, MCP, or remote |
+| `pi-mcp` | Standalone MCP client (stdio + Streamable HTTP) | Agent loop or session storage |
+| `pi-ai` | Multi-provider LLM streaming, catalog, auth | Agent loop or product policies |
+| `pi-agent-core` | In-memory turns, tool protocol, steering/follow-up | Persistence, coding tools, IPC |
+| `pi-coding-agent` | Coding tools, JSONL sessions, extensions, TUI/RPC/SDK | Multi-process object hosting |
+| `chord` | Cross-process objects, contracts, transactional docs, live queries, hot-reload plugins | LLM prompts and agent turns |
+| `pi-durable` | Atomic commit-before-show conversations, task graphs, sleeps, signals, subagents | UI chrome or SSH daemon mechanics |
+| `pi-env` | Remote SSH Rust daemon deployment and `RemoteExecutionEnv` | Model inference and prompt semantics |
 
-These negative boundaries are where much of the maintainability comes from.
+## Current interpretation
 
-## Local and remote entry points
-
-The same runtime can be reached through different surfaces:
-
-```text
-interactive user -> TUI / CLI
-same-process code -> SDK
-local external process -> JSONL RPC
-remote process -> server / IPC protocol
-```
-
-Each surface changes transport and presentation, not the core meaning of a tool call or a session entry.
-
-## How to use this map
-
-When reading an unfamiliar change, ask:
-
-1. Which layer owns the behavior?
-2. Is the change a new capability or a new translation?
-3. Does it change an internal contract or only one adapter?
-4. Which event, session, or eval observes the change?
-
-Those questions are usually more useful than starting from a file name.
+Keeping Track A (`pi-agent-core` + `pi-coding-agent`) separate from Track B (`chord` + `pi-durable` + `pi-env`) lets the CLI stay small and ship cleanly while the durable multi-process architecture iterates rapidly in `apps/p2`–`p4` — both sharing `pi-ai`, `pi-schema`, `pi-telemetry`, `pi-codemode`, and `pi-tui`.
 
 ## Continue reading
 
+- [Visual architecture map](visual-map.md)
 - [Agent Core](agent-core.en.md)
-- [AI Package](ai-package.md)
-- [Coding Agent](coding-agent.md)
-- [RPC / SDK](rpc-sdk.md)
+- [Chord object runtime](chord.md)
+- [Pi Durable harness](durable.md)
+- [Evals](evals.en.md)
 - [Source and version index](source-index.en.md)

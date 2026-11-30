@@ -1,7 +1,8 @@
 # pi Session Backend：会话存储为什么开始模块化
 
-> 状态：已对齐 main（revision `9d2ec7ff`，2026-08-13）
-> 本文回答：`pi-session-backend-sqlite-node` 做什么，为什么它从 core 里拆成独立包，以及它和 JSONL session / SessionStorage 抽象是什么关系。
+> 状态：历史架构参考（原文基于 `9d2ec7ff` / `b7bb00b`，2026-08）
+> 上游演进提示（`8d91521bf`，2026-12-01）：`packages/session-backends/sqlite-node` 已被移除；便携式存储后端（Memory / IndexedDB / Node SQLite / Node JSONL / Cloudflare Durable Object SQLite）与原子提交模型已整体收口至 [`@earendil-works/pi-durable`](durable.md) 与 [`@earendil-works/chord`](chord.md)。本文保留作为“会话存储后端模块化”设计演进的历史对照。
+> 本文回答：`pi-session-backend-sqlite-node` 当时做什么，为什么从 core 里拆成独立包，以及它和 JSONL session / SessionStorage 抽象是什么关系。
 
 一句话：
 

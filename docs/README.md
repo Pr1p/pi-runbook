@@ -41,26 +41,28 @@
 
 读完这一组，应该能回答：模型输出如何变成工具调用？工具结果如何回到上下文？core、产品层和 extension policy 的边界在哪里？
 
-### 3. 然后看状态、记忆和可观测性
+### 3. 然后看状态、持久化运行时和可观测性
 
-适合理解长任务、分支、压缩、评测和 telemetry。
+适合理解长任务、分支、压缩、崩溃恢复、评测和 telemetry。
 
 1. [Session / Storage](session-storage.md)
-2. [SQLite Session Backend](session-backend.md)
+2. [Pi Durable](durable.md)（新一代持久化 Agent Harness 与多存储后端）
 3. [Compaction](compaction.md)
 4. [Telemetry](telemetry.md)
 5. [行为评测](evals.md)
+6. [SQLite Session Backend](session-backend.md)（历史参考，已由 `pi-durable` 替代）
 
-读完这一组，应该能回答：Pi 如何保存历史？上下文太长时怎么继续？怎样用 span 和 evals 让 agent 行为可观察、可回归？
+读完这一组，应该能回答：Pi 如何保存历史？上下文太长或进程崩溃时怎么继续？怎样用 span 和配对 evals 让 agent 行为可观察、可回归？
 
-### 4. 如果要把 Pi 嵌入别的系统
+### 4. 如果要把 Pi 嵌入别的系统或做多端应用
 
-适合做 IDE、Web UI、远程 agent 服务或自定义产品。
+适合做 IDE、Web UI、多进程热重载应用或自定义产品。
 
 1. [RPC / SDK](rpc-sdk.md)
-2. [进程间通信协议](protocol-transport.md)
-3. [TUI Engine](tui-engine.md)
-4. [Model Runtime / Auth](model-runtime-auth.md)
+2. [Chord 对象运行时](chord.md)（跨进程对象、契约、存储同步与插件热重载）
+3. [进程间通信协议](protocol-transport.md)（JSONL / 二进制分帧通用原理；旧 CBOR 包已由 Chord 替代）
+4. [TUI Engine](tui-engine.md)
+5. [Model Runtime / Auth](model-runtime-auth.md)
 
 读完这一组，应该能回答：人怎么用 Pi？程序怎么控制 Pi？本地 JSONL RPC、远程 CBOR 协议、SDK 和 TUI 分别适合什么场景？
 
@@ -116,7 +118,9 @@
 - [扩展系统](extensions.md)
 - [工具执行与安全边界](tool-execution-safety.md)
 - [Session / Storage](session-storage.md)
-- [SQLite Session Backend](session-backend.md)
+- [Pi Durable](durable.md)
+- [Chord 对象运行时](chord.md)
+- [SQLite Session Backend](session-backend.md)（历史参考）
 - [Compaction](compaction.md)
 - [Model Runtime / Auth](model-runtime-auth.md)
 - [Telemetry](telemetry.md)
