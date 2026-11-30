@@ -85,10 +85,7 @@ for (const [name, text] of [
 const sourceIndex = readFileSync(join(root, "docs/source-index.md"), "utf8");
 const sourceIndexEn = readFileSync(join(root, "docs/source-index.en.md"), "utf8");
 for (const [name, text] of [["docs/source-index.md", sourceIndex], ["docs/source-index.en.md", sourceIndexEn]]) {
-	if (
-		!/b7bb00b936dbe21b8e160b3e89efdec361846699/.test(text) ||
-		!/8d91521bf51a18cb362bfc651ea483bcc92a6914/.test(text)
-	) {
+	if (!/8d91521bf51a18cb362bfc651ea483bcc92a6914/.test(text)) {
 		errors.push(`${name}: missing reference source revision`);
 	}
 }

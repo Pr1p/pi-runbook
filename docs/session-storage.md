@@ -240,66 +240,28 @@ flowchart TD
 
 ![Pi Session Abstraction](assets/session-abstraction-map.png)
 
-上图先把这一层理解成可替换存储边界：`AgentHarness` 依赖 `Session`，`Session` 依赖 `SessionStorage` 接口，后端可以是 in-memory、JSONL 或 SQLite。下面的 Mermaid 版本保留为可维护文本版。
+上图先把这一层理解成可替换存储边界：上层运行时不绑定某一种磁盘格式，而是通过存储后端抽象支持内存、JSONL、SQLite 等介质。
 
-更底层的 `agent-core` 里，有一套更干净的异步抽象：
+在 `8d91521bf`（2026-12）中，Pi 把这两类持久化路径切分得更加彻底：
 
 ```mermaid
 flowchart TD
-  A["AgentHarness"] --> B["Session"]
-  B --> C["SessionStorage 接口"]
-  C --> D["InMemorySessionStorage"]
-  C --> E["JsonlSessionStorage"]
-  C --> F["SqliteSessionStorage"]
-  G["SessionRepo 接口"] --> H["create / open / list / delete / fork"]
+  CLI["主线 A: pi-coding-agent<br/>SessionManager"] --> JSONL["本地 JSONL entry tree<br/>(~/.pi/agent/sessions/*.jsonl)"]
+  DUR["主线 B: pi-durable<br/>Harness (commit-before-show)"] --> STO["可替换 Storage 后端"]
+  STO --> MEM["MemoryStorage"]
+  STO --> IDB["IndexedDbStorage (浏览器)"]
+  STO --> SQ["Node SQLite / CF DO SQLite"]
+  STO --> DJS["Node JSONL (支持 readOnly / fsync)"]
 ```
 
-这层的品味很像框架代码：
+## 8. 为什么会分化出多存储后端（与旧 SQLite 包的演进）
 
-- `Session` 只关心 append、getBranch、buildContext；
-- `SessionStorage` 负责具体读写；
-- `SessionRepo` 负责创建、打开、列举、删除、fork；
-- 上层 `AgentHarness` 依赖接口，不依赖某一种文件格式。
+早期（`b7bb00b`）Pi 曾在 `agent-core` 下面尝试 `AgentHarness` + 独立包 `@earendil-works/pi-session-backend-sqlite-node` 来承载 SQLite、FTS 与 writer lease。到 `8d91521bf` 时，这条实验线已经收口到 [`@earendil-works/pi-durable`](durable.md)：
 
-这就是我们之前说的 SPI/JDBC 味道：核心定义协议，外部可以替换 backend。
+- **本地 CLI（`pi-coding-agent`）继续保持极简 JSONL `SessionManager`**：人可读、单文件追加、零原生数据库依赖，非常适合个人终端工作流。
+- **长任务与多端应用（`pi-durable`）采用“先落盘再展示”的原子存储后端**：把不可变 entries、typed JSON documents、task checkpoints、睡眠截止时间与外部 signals 放进同一次原子提交，官方提供 Memory、IndexedDB、Node SQLite、Node JSONL、Cloudflare Durable Object SQLite 五种后端及共享一致性测试套件（`registerStorageConformance`）。
 
-目前可见 backend 有：
-
-- in-memory：测试、eval、临时会话；
-- JSONL：本地 CLI/TUI 默认体验；
-- SQLite：结构化存储 backend。
-
-## 8. SQLite backend 为什么存在
-
-SQLite backend 不只是“换个存储格式”。它把 session 的 canonical log、派生缓存、搜索索引和写入租约都显式建模。
-
-当前 main 上它已经拆成独立包 `@earendil-works/pi-session-backend-sqlite-node`，包含：
-
-- `node:sqlite` adapter；
-- `SqliteSessionRepository`；
-- migrations；
-- `sessions` / `entries` / `records` / `facts` / `lanes` 等 canonical 与状态表；
-- `branch_entries` / `session_stats` 等 derived state；
-- `writer_leases` 写入租约；
-- 懒创建的 FTS5 search。
-
-这里最关键的是两条边界：
-
-1. **事实源和派生状态分开**
-
-   `entries.parent_id` 是 canonical tree；`branch_entries` 是让 branch scan 更便宜的缓存。
-
-2. **repository 和 search 分开**
-
-   repository 管 create/open/list/delete/fork 和 session 写入；search 是独立 service，挂在同一个 SQLite database 上。
-
-更完整的表结构、FTS trigger、writer lease 和拆包理由见 [Session Backend](session-backend.md)。
-
-所以可以这样理解：
-
-- JSONL 是“透明、简单、适合个人本地”的存储；
-- SQLite 是“可查询、可索引、适合更复杂 runtime”的存储；
-- 两者背后共享同一个 session/storage 抽象。
+关于早期 SQLite session backend 的表结构与拆包历史见 [Session Backend（历史参考）](session-backend.md)；关于新一代原子存储与崩溃恢复见 [Pi Durable](durable.md)。
 
 ## 9. 和 Extension System 的连接
 
@@ -337,32 +299,10 @@ Session 设计给扩展系统留了两个很重要的口：
 
 这就是框架设计里很漂亮的一刀。
 
-## 10. 和 AgentHarness 的连接
+## 10. 两条主线的写入时机差异
 
-`AgentHarness` 是更靠 core 的执行层，它会在 agent 事件发生时写 session。
-
-典型路径是：
-
-```mermaid
-sequenceDiagram
-  participant U as User
-  participant H as AgentHarness
-  participant A as Agent Loop
-  participant S as Session
-
-  U->>H: prompt
-  H->>S: buildContext
-  H->>A: runAgentLoop
-  A->>H: message_end
-  H->>S: appendMessage
-  A->>H: turn_end
-  H->>S: flush pending writes
-  H->>H: emit save_point
-```
-
-有些写入会在运行中暂存到 `pendingSessionWrites`，等 turn 结束或 agent 结束再 flush。
-
-这样做是为了避免运行中的状态变更把 session 写乱，同时保留事件驱动的灵活性。
+- **CLI 主线（`AgentSession` + `SessionManager`）**：事件驱动追加——在消息/工具结果/压缩节点产生时写入 JSONL tree，兼顾轻量和本地透明。
+- **Durable 主线（`pi-durable` `Harness`）**：**Commit before show**——每次输入准入、模型轮次、工具结果、文档变更都先完成原子存储提交并拿到 durability receipt 后才对视图可见（仅对明确标记 `deferred` 的流式进度文档放宽延迟刷盘），从而保证崩溃或驱逐后可按 checkpoint 精确恢复。
 
 比如：
 

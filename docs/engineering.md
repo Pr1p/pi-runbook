@@ -98,15 +98,15 @@ pi 还有单独的 `.github/workflows/npm-audit.yml`：
 - `npm audit --omit=dev --audit-level=moderate` 查生产依赖漏洞。
 - `npm audit signatures --omit=dev` 验证 registry 签名。
 
-再结合这些脚本：
+再结合根 `package.json`（核对于 `8d91521bf`，Node `>= 22.19`、TypeScript `7.0.2`、Biome `2.3.5`）里的门禁脚本：
 
-- `check:pinned-deps`
-- `check:shrinkwrap`
-- `check:install-lock:coding-agent`
-- `generate-coding-agent-shrinkwrap.mjs`
-- `generate-coding-agent-install-lock.mjs`
+- `check:pinned-deps` 与 `check:runtime-deps`（锁精确版本与运行时依赖边界）
+- `check:ts-imports` 与 `check:entry-graphs`（校验相对导入与包入口依赖图）
+- `check:install-lock:coding-agent`（`generate-coding-agent-install-lock.mjs`，替代了早期的 shrinkwrap 脚本）
+- `check:browser-smoke` 与 `check:model-catalog-compat`（浏览器构建冒烟与模型目录兼容性）
+- `flake.nix` + `nix/model-catalog.json`（离线 Nix 构建，通过 `update:model-catalog-pin` 固定离线模型目录快照）
 
-可以看出 pi 对“可复现安装”和“发布物安装安全”非常重视。尤其 `coding-agent` 是用户真正安装运行的入口，所以它有额外 shrinkwrap/install-lock 机制。
+可以看出 pi 对“可复现安装”和“发布物安装安全”非常重视。尤其 `coding-agent` 是用户真正安装运行的入口，所以它有专门的 install-lock 与离线构建校验机制。
 
 ## 发布流水线
 

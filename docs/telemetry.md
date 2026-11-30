@@ -1,6 +1,6 @@
 # pi Telemetry：把可观测性做成 runtime 契约
 
-> 状态：已对齐 main（revision `9d2ec7ff`，2026-08-13）
+> 源码锚点：已对齐 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01）。
 > 本文回答：`pi-telemetry` 到底做什么，为什么它不是 exporter，以及它怎样把 LLM 请求、agent harness、tool、session write 放进同一套可观测性语言里。
 
 一句话：
@@ -142,94 +142,64 @@ Pi 提供两个参考实现：
 
 这层的作用不是运行时校验，而是 TypeScript 侧的约束。源码注释也写得很直接：schema values 只用于类型推导，不做 runtime validation。
 
-## Pi 当前定义了哪些 span
+## Pi 当前定义了哪些 schema 与能力（`8d91521bf` 源码事实）
 
-`packages/agent/src/harness/telemetry.ts` 里有两组 agent-owned schema，并由脚本生成 `packages/agent/docs/telemetry-schema.md`。
+最新 `packages/telemetry` 在早期的 callback-based span contract 基础上补齐了**跨进程传播与 span links**（`TelemetryPropagation`）以及**指标接口**（`TelemetryMetrics`：counter / up-down counter / histogram + typed metric schemas），并明确要求调用上下文和 `pi-ai` 请求选项只传 `TelemetrySpan`，根 adapter 由宿主持有。
 
-| Schema | 代表 span | 观察什么 |
-|---|---|---|
-| AI request schema | `pi.ai.request` | provider、model、API、stream/deferred、HTTP status、usage、cost、response stop reason |
-| Harness schema | `pi.harness.run` | 一次被接受的 run invocation |
-| Harness schema | `pi.harness.compaction` | 一次 manual compaction invocation |
-| Harness schema | `pi.harness.navigation` | 一次 navigation invocation |
-| Harness schema | `pi.harness.checkpoint` | 一次 run checkpoint |
-| Harness schema | `pi.harness.turn` | 一轮 assistant response + tool batch |
-| Harness schema | `pi.harness.step` | 一次 durable retry attempt |
-| Harness schema | `pi.harness.tool` | 一次 raw phase-2 tool execution |
-| Harness schema | `pi.harness.hook` | 一次 hook handler invocation |
-| Harness schema | `pi.harness.sleep` | 一次 retry delay |
-| Harness schema | `pi.harness.event_handler` | 一次 passive event listener invocation |
-| Harness schema | `pi.session.write` | 一次 committed session mutation |
+早期位于 `packages/agent/src/harness/telemetry.ts` 的 `HARNESS_TELEMETRY_SCHEMA` 已随 harness 迁出；当前各包各自拥有自己的 typed schema：
 
-这说明 telemetry 已经不是“产品层锦上添花”，而是 agent runtime 的结构化自述。
+| 所属包 | Schema / 入口 | 代表 span / event / metric |
+| --- | --- | --- |
+| `packages/ai` | `AI_TELEMETRY_SCHEMA`（`packages/ai/src/telemetry.ts`） | `pi.ai.request`（provider、model、API、HTTP status、usage、cost、stop reason）+ typed metrics |
+| `packages/durable` | `DURABLE_TELEMETRY_SCHEMA`（`packages/durable/src/harness/telemetry.ts`） | Spans：`pi.durable.submit`、`pi.durable.phase`；Events：`pi.durable.entry`、`pi.durable.submission`、`pi.durable.checkpoint`、`pi.durable.replay`、`pi.durable.report`；Metrics：`pi.durable.phase.duration`、`pi.durable.tasks.active`、`pi.durable.reports` |
+| `packages/chord` | `@earendil-works/chord/telemetry-sqlite` | `createSqliteTelemetry(db, ...)`：基于任意 `SqliteDatabase` 适配器的缓冲遥测存储与查询 |
 
-## 和 `pi-ai` / `pi-agent-core` 的关系
+属性边界同样很硬：`DURABLE_TELEMETRY_SCHEMA` 明确规定属性只放 ID 与控制元数据，**不放消息正文、工具参数或结果**，需要详情时按 ID 回查 transcript；传播 carrier 以不透明 JSON 存在 submission 与 task 记录中，跨重启与多输入批处理通过 span links 关联。
 
-源码里能看到两个方向：
-
-1. `pi-ai` 的 `ProviderRequestOptions` 接收 `telemetryContext?: TelemetryContext`。
-   provider 请求可以被纳入调用方的 span tree，而不是自己偷偷开一个全局 trace。
-
-2. `pi-agent-core` 定义 AI request + harness 两组 schema，并提供 `startAiSpan()` / `startHarnessSpan()`。
-   agent loop、tool、session write 这些 runtime 动作可以共享同一套 typed span vocabulary。
-
-简化理解：
+## 和 `pi-ai` / `pi-durable` / `chord` 的关系
 
 ```mermaid
 sequenceDiagram
-    participant H as AgentHarness
-    participant T as TelemetryContext
-    participant M as Model provider
-    participant S as SessionStorage
+    participant H as Durable Harness / Chord Host
+    participant T as TelemetryContext / TelemetrySpan
+    participant M as pi-ai Provider
+    participant DB as Storage / SqliteTelemetry
 
-    H->>T: startSpan("pi.harness.run")
-    H->>T: startSpan("pi.harness.turn")
-    H->>T: startSpan("pi.ai.request")
-    H->>M: stream / fetch / cancel
-    H->>T: setAttributes(usage, stop_reason, cost)
-    H->>T: startSpan("pi.session.write")
-    H->>S: append entry / record / fact
+    H->>T: startSpan("pi.durable.submit")
+    H->>T: startSpan("pi.durable.phase")
+    H->>M: request({ telemetry: phaseSpan })
+    M->>T: startSpan("pi.ai.request")
+    M-->>H: stream / usage / cost
+    H->>T: addEvent("pi.durable.entry" / "checkpoint")
+    H->>DB: commit transcript & store spans
 ```
-
-模型调用、工具执行、持久化写入，不再是散落日志，而是可以构成一棵 trace tree。
 
 ## Source observations
 
 | 观察 | 来源 |
-|---|---|
-| package README 定位为 vendor-neutral telemetry contracts，不含 exporter/global current-span/backend dependency | `packages/telemetry/README.md` |
-| `TelemetryContext.startSpan()` 是 callback-based，`TelemetrySpan` 继承 `TelemetryContext` | `packages/telemetry/src/index.ts` |
+| --- | --- |
+| package README 定位为 vendor-neutral telemetry contracts，支持 span、propagation/links、metrics，不含 exporter 或全局状态 | `packages/telemetry/README.md` |
+| `TelemetryContext.startSpan()` 为 callback-based，`TelemetrySpan` 继承 `TelemetryContext` | `packages/telemetry/src/index.ts` |
 | no-op context 使用共享 frozen inert span，不保留 telemetry 数据 | `packages/telemetry/src/noop.ts` |
-| in-memory adapter 记录确定性 id、parentId、attributes、events、status、settlement state，不记录 timestamp | `packages/telemetry/src/memory.ts` |
-| adapter conformance suite 覆盖 callback 单次调用、返回值透明、状态/属性/事件语义、parentage、backend failure suppression | `packages/telemetry/README.md` |
-| `pi-ai` request options 暴露 `telemetryContext?` | `packages/ai/src/types.ts` |
-| agent harness 定义 `AI_TELEMETRY_SCHEMA`、`HARNESS_TELEMETRY_SCHEMA`，并生成 schema docs | `packages/agent/src/harness/telemetry.ts`、`packages/agent/docs/telemetry-schema.md` |
+| in-memory adapter 记录确定性 id、parentId、attributes、events、status、settlement state | `packages/telemetry/src/memory.ts` |
+| `pi-ai` 定义 `AI_TELEMETRY_SCHEMA` 并通过 `options?.telemetry` 接入 `createTypedSpanStarter` / `createTypedMetrics` | `packages/ai/src/telemetry.ts` |
+| `pi-durable` 定义 `DURABLE_TELEMETRY_SCHEMA`（submit / phase spans、entry/submission/checkpoint/replay/report events、phase duration & active tasks metrics） | `packages/durable/src/harness/telemetry.ts`、`packages/durable/README.md` |
+| `chord` 提供可移植 SQLite 遥测后端 `createSqliteTelemetry` | `packages/chord/README.md`、`packages/chord/src/telemetry-sqlite/` |
 
 ## 当前理解
 
-`pi-telemetry` 的核心价值不是“能看 dashboard”，而是让 agent runtime 有一套稳定的自我描述方式。
+`pi-telemetry` 的核心价值不是“能看 dashboard”，而是让 agent runtime 有一套稳定的自我描述方式：
 
-我会把它理解成三层：
+1. **Contract 层**：`TelemetryContext` / `TelemetrySpan` / `TelemetryPropagation` / `TelemetryMetrics` 定义怎么包住操作并跨进程传播。
+2. **Vocabulary 层**：`pi-ai` 和 `pi-durable` 各自维护 typed schema，属性只传 ID 与状态，避免把敏感内容泄漏到监控系统。
+3. **Adapter 层**：应用选择把这些 span 送到内存、SQLite（`chord/telemetry-sqlite`）、OpenTelemetry、Sentry，或直接用 `NOOP_TELEMETRY_CONTEXT` 丢弃。
 
-1. **Contract 层**：`TelemetryContext` / `TelemetrySpan` 定义怎么包住一次操作。
-2. **Vocabulary 层**：typed schema 定义 Pi 认为哪些操作值得观察，以及它们的属性长什么样。
-3. **Adapter 层**：应用选择把这些 span 送到内存、日志、OpenTelemetry、Sentry，或完全丢弃。
-
-这对二开很有用：你可以在不 fork core 的情况下，把 Pi 的运行过程接到自己的观测系统里。
+这对二开很有用：你可以在不 fork core 的情况下，把 Pi 的模型请求与持久化任务生命周期接入自己的观测体系。
 
 ## 可以做的小实验
 
-1. **No-op 透明性**
-   用 `NOOP_TELEMETRY_CONTEXT.startSpan()` 包一个会 throw 的函数，确认 reject 值不被改写。
-
-2. **In-memory span tree**
-   用 `InMemoryTelemetryContext` 创建 parent/child span，确认 `parentId`、event 顺序、settlement state。
-
-3. **Typed schema 编译约束**
-   用 `createTypedSpanStarter()` 启动 `pi.ai.request`，故意漏掉 required attribute，看 TypeScript 是否报错。
-
-4. **Adapter conformance**
-   写一个最小自定义 adapter，跑 `@earendil-works/pi-telemetry/testing`，确认它没有污染业务 callback。
-
-5. **Agent runtime trace**
-   把 `AgentHarness` 的 telemetry context 接到 `InMemoryTelemetryContext`，跑一次简单 prompt，看 `pi.harness.run → pi.harness.turn → pi.ai.request → pi.session.write` 是否形成树。
+1. **No-op 透明性**：用 `NOOP_TELEMETRY_CONTEXT.startSpan()` 包一个会 throw 的函数，确认 reject 值不被改写。
+2. **In-memory span tree**：用 `InMemoryTelemetryContext` 创建 parent/child span，确认 `parentId`、event 顺序、settlement state。
+3. **Typed schema 编译约束**：用 `createTypedSpanStarter()` 启动 `pi.ai.request`，故意漏掉 required attribute，验证 TypeScript 报错。
+4. **Adapter conformance**：写一个最小自定义 adapter，跑 `@earendil-works/pi-telemetry/testing`，确认它没有污染业务 callback。
+5. **Durable trace 闭环**：给 `Harness.open(..., { telemetry })` 传入 `InMemoryTelemetryContext` 跑一次最小 `submit()`，观察 `pi.durable.submit` → `pi.durable.phase` → `pi.ai.request` 与 `pi.durable.entry` 事件是否形成完整 trace。

@@ -23,10 +23,15 @@ This is a navigation aid for recurring Pi concepts. It is not an API reference; 
 | CLI | Command-line interface used to start or control a program. | [RPC / SDK](rpc-sdk.md) |
 | SDK | An in-process API for other TypeScript/JavaScript programs to call Pi. | [RPC / SDK](rpc-sdk.md) |
 | RPC | A structured message interface for an external process to drive Pi. | [RPC / SDK](rpc-sdk.md) |
-| Telemetry | Span and event contracts for observing runtime behavior. | [Telemetry](telemetry.md) |
-| Eval | A behavior regression test that runs an Agent rather than only a pure function. | [Evals](evals.en.md) |
-| `lgtmi` | A maintenance signal focused on implementation and technical review. | [Contribution playbook](contribution-playbook.en.md) |
-| `lgtm` | A maintenance signal closer to final approval for merge. | [Contribution playbook](contribution-playbook.en.md) |
+| Telemetry | Span, propagation, and metric contracts for observing runtime behavior. | [Telemetry](telemetry.md) |
+| Eval | Real-Agent behavioral checks covering smoke, paired doc lift, and doc-source audits. | [Evals](evals.en.md) |
+| Chord | `@earendil-works/chord`, a cross-process object, contract, document store, and hot-reload runtime. | [Chord object runtime](chord.md) |
+| Pi Durable | `@earendil-works/pi-durable`, a commit-before-show durable Agent harness with crash recovery. | [Pi Durable](durable.md) |
+| Signal | A typed JSON value delivered from outside (a person or webhook) to wake a sleeping durable task. | [Pi Durable](durable.md) |
+| Code Mode | `@earendil-works/pi-codemode`, QuickJS-WASM script execution whose only capability is calling injected tools. | [Architecture](architecture.en.md) |
+| MCP | `@earendil-works/pi-mcp`, a standalone Model Context Protocol client (stdio + Streamable HTTP). | [Coding Agent](coding-agent.md) |
+| `lgtmi` | Maintainer approval on an issue exempting future **issues** from auto-close (does not grant PR submission rights). | [Contribution playbook](contribution-playbook.en.md) |
+| `lgtm` | Maintainer approval on an issue exempting future **issues and PRs** from auto-close (required before opening PRs). | [Contribution playbook](contribution-playbook.en.md) |
 
 ## A compact mental model
 

@@ -1,8 +1,10 @@
 ﻿# Agent Core
 
-> 状态：第一轮理解完成
+语言：[English](agent-core.en.md) | 中文
 
-pi-agent-core 是 agent 的运行时，整个项目的大脑。管对话状态、编排 tool call、处理多轮循环。
+> 源码锚点：已核对于 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01）。`packages/agent` 现保持极致精简（0 外部依赖，内部仅依赖 `pi-ai` 与 `pi-schema`，源码仅 `agent-loop.ts`、`agent.ts`、`proxy.ts`、`stream-fn.ts`、`types.ts`）；早期尝试并入此包的持久化 `harness/` 与 `search/` 已独立演进为 [`@earendil-works/pi-durable`](durable.md)。
+
+pi-agent-core 是经典 CLI 主线的内存 agent 运行时，负责对话状态、编排 tool call、处理多轮循环与事件流。
 
 ## 它不管什么
 

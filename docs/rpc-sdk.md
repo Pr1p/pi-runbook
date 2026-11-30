@@ -1,32 +1,29 @@
-# pi RPC / SDK：从终端工具到可嵌入 runtime，再到远程服务
+# pi RPC / SDK：从终端工具到可嵌入 runtime，再到多进程应用
 
-> 状态：已对齐 main（revision `9d2ec7ff`，2026-08-13）
-> 本文回答：pi 如何被"程序"而不是"人"使用——SDK 同进程嵌入、本地 JSONL RPC、远程 CBOR 会话协议，三者各管一段。
+> 源码锚点：已对齐 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01）。
+> 本文回答：Pi 如何被“程序”而不是“人”使用——同进程 SDK、本地 JSONL RPC，以及跨进程多端服务如何从早期 CBOR 实验包演进到 Chord + Durable。
 
 pi 不是只有一个 TUI。它真正有价值的地方是：核心能力被封装成可复用的 runtime，然后不同入口把它暴露给不同使用场景。
 
 一句话理解：
 
-> TUI 是给人用的界面；SDK / RPC 是给程序用的接口。
+> TUI 是给人用的界面；SDK / RPC / Chord 是给程序与多端宿主用的接口。
 
-## 两种"让程序控制 pi"的方式
-
-先立一个总图，避免后面混淆。当前 main 上并存着**两套**程序接口，加上 SDK 共三个入口：
+## 三种程序化接入形态
 
 ![Pi SDK / RPC Surfaces](assets/sdk-rpc-surfaces-map.png)
 
-上图先把 pi 的程序化入口分成三类：SDK 是同进程嵌入，本地 JSONL RPC 是子进程控制，CBOR remote 是 socket session protocol。它们共享 agent runtime，但不是新旧替代关系。
+上图作为概念图把程序化入口分成三类：同进程嵌入、本地子进程控制、跨进程远程宿主。在最新 `8d91521bf` 下，对应落点为：
 
-| | SDK | 本地 JSONL RPC | 远程 CBOR 协议 |
-|---|---|---|---|
-| 包 | `pi-coding-agent` | `pi-coding-agent` | `pi-protocol` + `pi-client` + `pi-server` |
-| 形态 | Node/TS 同进程 import | 子进程 stdin/stdout | socket 上的字节流 |
-| 载体 | 直接函数调用 | JSON 行（JSONL） | `[uint32-be CBOR 长度][CBOR]` |
-| 用途 | 深度定制工具/模型/session | 本地 headless 嵌入（IDE/UI 驱动） | 跨进程/跨机远程 session |
-| 可读性 | —— | ✅ 人可读、可 `jq` | ❌ 二进制 |
-| 稳定性 | 稳定 | 稳定 | **experimental**（无兼容承诺） |
+| | SDK | 本地 JSONL RPC | 跨进程对象与多端宿主（替代旧 CBOR 包） |
+| --- | --- | --- | --- |
+| 包 | `pi-coding-agent` | `pi-coding-agent` | `chord` + `pi-durable`（+ `pi-env`） |
+| 形态 | Node/TS 同进程 import | 子进程 stdin/stdout | client / server / worker 多进程对象与热重载 |
+| 载体 | 直接函数调用 | JSON 行（JSONL） | Chord Links（IPC / WebSocket / HTTP）与事务文档 |
+| 用途 | 深度定制工具/模型/session | 本地 headless 嵌入（IDE/UI 驱动） | 多端共享、崩溃恢复、热更新插件（`apps/p2~p4`） |
+| 稳定性 | 稳定（v1.7.0） | 稳定（v1.7.0） | experimental |
 
-关键认知：**JSONL RPC 和 CBOR 协议不是新旧版本关系，是并存的两条线。** 一个偏"本地、可读、可调试"，一个偏"远程、紧凑、能传二进制"。
+> 上游演进提示：下文 Part 2 保留了早期 `b7bb00b` 中实验性 CBOR 三包（`pi-protocol` / `pi-client` / `pi-server`）的设计剖析作为历史参考；这三包已在 `8d91521bf` 中移除，跨进程远程托管与多端同步现已整体收敛到 [`@earendil-works/chord`](chord.md) 与 [`@earendil-works/pi-durable`](durable.md)。
 
 ---
 
@@ -177,9 +174,9 @@ dialog 类方法等待客户端回复；notify/status/widget/title 是 fire-and-
 
 ---
 
-# Part 2 — 远程：CBOR 会话协议
+# Part 2 — 历史参考：早期远程 CBOR 会话协议（`b7bb00b`，现已由 Chord 替代）
 
-这一块是 runbook 早期完全没覆盖的，当前 main 上独立成三个包。
+> 注意：`pi-protocol`、`pi-client`、`pi-server` 以及 `coding-agent/src/{client,server}` 已在 `8d91521bf` 移除，新的跨进程宿主与远程执行请读 [Chord 对象运行时](chord.md) 与 [Pi Durable](durable.md)。以下记录保留其“协议 / 客户端 / 服务端三拆”与严格 CBOR 分帧设计思路。
 
 ## 为什么需要远程协议
 

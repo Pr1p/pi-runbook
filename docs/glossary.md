@@ -23,10 +23,15 @@
 | CLI | Command-line interface，负责通过命令行启动或控制程序。 | [RPC / SDK](rpc-sdk.md) |
 | SDK | 让其他 TypeScript/JavaScript 程序在同一进程内调用 Pi 的接口。 | [RPC / SDK](rpc-sdk.md) |
 | RPC | 让外部进程通过结构化消息控制 Pi 的通信接口。 | [RPC / SDK](rpc-sdk.md) |
-| Telemetry | 记录 runtime 行为的 span 和事件契约。 | [Telemetry](telemetry.md) |
-| Eval | 用真实 Agent 运行验证行为是否发生回归的测试。 | [行为评测](evals.md) |
-| `lgtmi` | 维护流程中偏实现与技术细节的认可信号。 | [贡献路线](contribution-playbook.md) |
-| `lgtm` | 维护流程中更接近最终合并放行的认可信号。 | [贡献路线](contribution-playbook.md) |
+| Telemetry | 记录 runtime 行为的 span、传播与指标契约。 | [Telemetry](telemetry.md) |
+| Eval | 用真实 Agent 运行验证行为回归、文档配对增益或源码一致性的评测。 | [行为评测](evals.md) |
+| Chord | `@earendil-works/chord`，跨进程对象、契约、事务文档与插件热重载运行时。 | [Chord 对象运行时](chord.md) |
+| Pi Durable | `@earendil-works/pi-durable`，先落盘再展示、可崩溃恢复的 Agent Harness。 | [Pi Durable](durable.md) |
+| Signal | `pi-durable` 中由外部（人或 Webhook）投递给休眠任务的类型化 JSON 信号。 | [Pi Durable](durable.md) |
+| Code Mode | `@earendil-works/pi-codemode`，QuickJS-WASM 沙箱内通过脚本编排注入工具的能力。 | [架构总览](architecture.md) |
+| MCP | `@earendil-works/pi-mcp`，独立的 Model Context Protocol 客户端（stdio + HTTP）。 | [Coding Agent](coding-agent.md) |
+| `lgtmi` | 维护者在 issue 上回复的准入信号：放行后续 **issue** 不再自动关闭（不授予提交 PR 权限）。 | [贡献路线](contribution-playbook.md) |
+| `lgtm` | 维护者在 issue 上回复的准入信号：放行后续 **issue 与 PR** 不再自动关闭（唯一授予 PR 提交权限的信号）。 | [贡献路线](contribution-playbook.md) |
 
 ## 记忆方式
 
