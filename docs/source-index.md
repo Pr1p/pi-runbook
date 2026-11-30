@@ -6,7 +6,7 @@
 
 ## 参考版本
 
-本轮文档维护观察到的上游 `main` 快照是 [`b7bb00b`](https://github.com/earendil-works/pi/commit/b7bb00b936dbe21b8e160b3e89efdec361846699)，检查日期为 2026-08-20。上游 `main` 会继续变化，因此这里的 commit 是复查锚点，不是永久版本号。
+本轮文档维护观察到的上游 `main` 整体快照是 [`b7bb00b`](https://github.com/earendil-works/pi/commit/b7bb00b936dbe21b8e160b3e89efdec361846699)，检查日期为 2026-08-20；已单独跟进到更新提交的主题（如[行为评测](evals.md)，已对齐 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)，2026-12-01）会在下表对应行标明其提交锚点。上游 `main` 会继续变化，因此这里的 commit 是复查锚点，不是永久版本号。
 
 文档中的判断分成两类：
 
@@ -35,7 +35,7 @@
 | [RPC / SDK](rpc-sdk.md) | [`core/sdk.ts`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/packages/coding-agent/src/core/sdk.ts)、[`modes/rpc/`](https://github.com/earendil-works/pi/tree/b7bb00b936dbe21b8e160b3e89efdec361846699/packages/coding-agent/src/modes/rpc) | 同进程 SDK 和 JSONL RPC |
 | [进程间通信协议](protocol-transport.md) | [`packages/server/src/ipc/protocol.ts`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/packages/server/src/ipc/protocol.ts)、[`ipc/`](https://github.com/earendil-works/pi/tree/b7bb00b936dbe21b8e160b3e89efdec361846699/packages/server/src/ipc) | 本地 IPC、消息信封和事件 |
 | [Telemetry](telemetry.md) | [`core/telemetry.ts`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/packages/coding-agent/src/core/telemetry.ts)、[`docs/observability.md`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/packages/agent/docs/observability.md) | span contract 和 runtime 观测 |
-| [行为评测](evals.md) | [`packages/evals/src/pi-harness.ts`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/packages/evals/src/pi-harness.ts)、[`smoke.eval.ts`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/packages/evals/src/smoke.eval.ts)、[`extensions.eval.ts`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/packages/evals/src/extensions.eval.ts) | 真实 AgentSession 和行为回归 |
+| [行为评测](evals.md)（`8d91521bf`） | [`packages/evals/src/cli.ts`](https://github.com/earendil-works/pi/blob/8d91521bf51a18cb362bfc651ea483bcc92a6914/packages/evals/src/cli.ts)、[`harness.ts`](https://github.com/earendil-works/pi/blob/8d91521bf51a18cb362bfc651ea483bcc92a6914/packages/evals/src/harness.ts)、[`report.ts`](https://github.com/earendil-works/pi/blob/8d91521bf51a18cb362bfc651ea483bcc92a6914/packages/evals/src/report.ts)、[`documentation-audit.eval.ts`](https://github.com/earendil-works/pi/blob/8d91521bf51a18cb362bfc651ea483bcc92a6914/packages/evals/evals/documentation-audit.eval.ts) | 真实 AgentSession、Docker 隔离配对消融与文档源码审计 |
 | [工程治理](engineering.md) | [`package.json`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/package.json)、[`scripts/`](https://github.com/earendil-works/pi/tree/b7bb00b936dbe21b8e160b3e89efdec361846699/scripts)、[`CONTRIBUTING.md`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/CONTRIBUTING.md) | 质量门、依赖、发布和供应链 |
 | [贡献路线](contribution-playbook.md) | [`CONTRIBUTING.md`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/CONTRIBUTING.md)、[`SECURITY.md`](https://github.com/earendil-works/pi/blob/b7bb00b936dbe21b8e160b3e89efdec361846699/SECURITY.md) | Issue、PR 和安全边界 |
 | [双语文档策略](bilingual-docs.md) | [runbook 文档规范](../.agents/skills/pi-runbook-writer/SKILL.md) | 中文探索、英文发布和版本元数据 |
