@@ -2,11 +2,11 @@
 
 Language: [中文](README.md) | English
 
-A source-reading field guide for [Pi Agent Harness](https://github.com/earendil-works/pi): notes, design breakdowns, and experiments for understanding how a modern coding agent is built.
+A source-reading field guide for [Pi Agent Harness](https://github.com/earendil-works/pi): notes, design breakdowns, and experiments aligned with upstream [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914) (v1.7.0 era).
 
-Pi is a small, composable coding agent harness. This repo asks:
+Pi is a small, composable coding agent harness that also shares its core foundation with a newer durable multi-process app stack (`chord` + `pi-durable` + `pi-env`). This repo asks:
 
-> If you want to understand, extend, fork, or eventually contribute to a modern coding agent, which boundaries should you study first?
+> If you want to understand, extend, fork, or eventually contribute to a modern agent harness, which boundaries should you study first?
 
 This is not official documentation, and it is not a complete tutorial. It is a field guide: a set of source-grounded notes that turn design choices in the codebase into readable references and runnable experiments.
 
@@ -26,11 +26,12 @@ Start with the whole system, then move into boundaries:
 6. [Extension System](docs/extensions.en.md)
 7. [Tool Execution / Safety](docs/tool-execution-safety.md)
 8. [Session / Storage](docs/session-storage.md)
-9. [SQLite Session Backend](docs/session-backend.md)
-10. [Compaction](docs/compaction.md)
-11. [Model Runtime / Auth](docs/model-runtime-auth.md)
-12. [RPC / SDK](docs/rpc-sdk.md)
-13. [Telemetry](docs/telemetry.md)
+9. [Pi Durable](docs/durable.md)
+10. [Chord object runtime](docs/chord.md)
+11. [Compaction](docs/compaction.md)
+12. [Model Runtime / Auth](docs/model-runtime-auth.md)
+13. [RPC / SDK](docs/rpc-sdk.md)
+14. [Telemetry](docs/telemetry.md)
 
 If you want a visual-first path, start with the [visual architecture map](docs/visual-map.md) and the [visual atlas](docs/README.en.md#visual-atlas).
 
@@ -47,30 +48,32 @@ Most long-form notes remain Chinese-first, with English versions available for t
 ### Architecture
 
 - [Core ideas](docs/pi-overview.en.md) — Pi's layering, core abstractions, and design direction.
-- [Visual architecture map](docs/visual-map.md) — a quick mental model using the central runtime, six boundaries, and a comparison table.
-- [Architecture](docs/architecture.en.md) — monorepo package structure and module boundaries.
-- [Agent Core](docs/agent-core.en.md) — agent loop, events, and tool-call execution.
-- [AI Package](docs/ai-package.md) — providers, models, streaming, and multi-provider abstraction.
-- [Coding Agent](docs/coding-agent.md) — the product layer that turns agent-core into a coding agent.
-- [TUI Engine](docs/tui-engine.md) — terminal UI, component model, and rendering approach.
+- [Visual architecture map](docs/visual-map.md) — a quick mental model of Pi's two runtime tracks and six surrounding boundaries.
+- [Architecture](docs/architecture.en.md) — the 12 `packages/`, `apps/p2`–`p4`, two-track dependency graph, and negative boundaries.
+- [Agent Core](docs/agent-core.en.md) — zero-external-dep in-memory agent loop, events, and tool-call execution.
+- [AI Package](docs/ai-package.md) — providers, models, streaming, lazy API adapters, and multi-provider abstraction.
+- [Coding Agent](docs/coding-agent.md) — the CLI/SDK product layer combining `agent-core`, `pi-codemode`, `pi-mcp`, and `pi-tui`.
+- [TUI Engine](docs/tui-engine.md) — terminal UI (main/alt-screen renderers, layout, components, and differential rendering).
 
 ### Runtime Boundaries
 
-- [Extension System](docs/extensions.en.md) — extension loading, events, commands, tools, providers, and UI hooks.
-- [Tool Execution / Safety](docs/tool-execution-safety.md) — `read` / `bash` / `edit` / `write`, hooks, truncation, mutation queues, and sandbox posture.
-- [Session / Storage](docs/session-storage.md) — JSONL sessions, entry trees, branches, and context projection.
-- [SQLite Session Backend](docs/session-backend.md) — `node:sqlite` adapter, repository, migrations, writer leases, FTS search, and backend separation.
+- [Extension System](docs/extensions.en.md) — extension loading, project trust boundaries, events, commands, tools, MCP/provider registration, and UI hooks.
+- [Tool Execution / Safety](docs/tool-execution-safety.md) — `read` / `bash` / `powershell` / `edit` / `write`, nested tool calls (`codemode`), hooks, truncation, mutation queues, and safety boundaries.
+- [Session / Storage](docs/session-storage.md) — JSONL sessions, entry trees, branches, context projection, and CLI vs Durable persistence.
+- [Pi Durable](docs/durable.md) — commit-before-show durable agent harness (crash recovery, sleeps, signals, approval gates, subagents, 5 storage backends, and `pi-env` SSH daemon).
+- [Chord object runtime](docs/chord.md) — cross-process client/server/worker objects, contracts, transactional docs, sync, and hot-reload plugins.
 - [Compaction](docs/compaction.md) — context compaction, split turns, branch summaries, and checkpoint thinking.
-- [Model Runtime / Auth](docs/model-runtime-auth.md) — `models.json`, `auth.json`, OAuth, provider composition, and available model snapshots.
-- [RPC / SDK](docs/rpc-sdk.md) — `createAgentSession()`, JSONL RPC, CBOR remote session protocol, and external UI integration.
-- [Inter-process protocols](docs/protocol-transport.md) — JSONL vs CBOR, why agents stream events, and client/server split rationale.
-- [Telemetry](docs/telemetry.md) — vendor-neutral `TelemetryContext` / span schemas, no-op / in-memory adapters, and the agent runtime observability boundary.
+- [Model Runtime / Auth](docs/model-runtime-auth.md) — `models.json`, `auth.json`, OAuth, virtual models, remote catalog overlays, and provider composition.
+- [RPC / SDK](docs/rpc-sdk.md) — in-process SDK, local JSONL RPC, and the multi-process evolution to Chord + Durable.
+- [Telemetry](docs/telemetry.md) — vendor-neutral `TelemetryContext` / propagation / metrics contracts, `AI_TELEMETRY_SCHEMA` / `DURABLE_TELEMETRY_SCHEMA`, and SQLite telemetry store.
+- [SQLite Session Backend](docs/session-backend.md) (historical) — former standalone SQLite backend design (now superseded by `pi-durable`).
+- [Inter-process protocols](docs/protocol-transport.md) (principles) — JSONL vs framed binary trade-offs (former CBOR packages superseded by `chord`).
 
 ### Engineering
 
-- [Engineering governance](docs/engineering.md) — CI/CD, dependency management, supply-chain safety, and maintenance style.
-- [Evals](docs/evals.en.md) — eval harness, real AgentSession runs, and LLM behavior regression.
-- [Contribution playbook](docs/contribution-playbook.en.md) — issues, PRs, `lgtmi` / `lgtm`, and entry points for new contributors.
+- [Engineering governance](docs/engineering.md) — CI/CD, dependency pinning & `install-lock`, offline Nix builds, supply-chain safety, and maintenance style.
+- [Evals](docs/evals.en.md) — `vitest-evals` host smoke, Docker anti-cheat paired ablation (`without_docs` vs `with_docs`), and evidence-gated doc audits.
+- [Contribution playbook](docs/contribution-playbook.en.md) — issues, PRs, `lgtmi` / `lgtm` gates, and entry points for new contributors.
 - [Bilingual docs strategy](docs/bilingual-docs.md) — Chinese-first notes, progressive English versions, and a future docs-site shape.
 
 ## Repo layout

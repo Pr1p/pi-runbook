@@ -1,5 +1,14 @@
 # pi 扩展系统：插件生态的边界
 
+语言：[English](extensions.en.md) | 中文
+
+> 源码锚点：已核对于 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01）。
+> **`8d91521bf` 关键增量（源码事实）**：
+> - **项目信任存储（`core/trust-manager.ts`）**：用 `proper-lockfile` 维护规范化路径的项目信任决策（`ProjectTrustDecision: boolean | null`），控制本地项目扩展/模板的加载安全边界；
+> - **扩展注册 MCP Server（`core/mcp-servers.ts`）**：扩展可通过 `pi.registerMcpServer()` 声明 stdio/HTTP MCP 服务，由核心校验存储、再交由内置 MCP 扩展经 `@earendil-works/pi-mcp` 连接；
+> - **加载器细节（`core/extensions/{virtual-modules,jiti-static-loader,pi-ai-extension-view}.ts`）**：为扩展注入受控虚拟模块与 `pi-ai` 视图；
+> - 如需了解多进程不重启热重载插件与持久化 hooks/审批门，见 [Chord 对象运行时](chord.md) 与 [Pi Durable](durable.md)。
+
 这一章专门看 pi 的 Extension System。
 
 如果前面说 `pi-agent-core` 是“Agent 怎么思考和执行”的内核，`pi-coding-agent` 是“把 Agent 放进编程场景”的产品层，那么扩展系统就是 pi 对外开放生态的接口层：你不需要改 pi 源码，也可以往里面加工具、命令、事件拦截、模型供应商、UI 交互、上下文改写和会话记录。

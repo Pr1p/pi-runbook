@@ -1,12 +1,19 @@
 # pi Model Runtime / Auth：把模型供应商变成可组合运行时
 
+> 源码锚点：已核对于 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01）。
+
 这一章看 pi 的模型与认证系统。
 
 如果 `pi-ai` 是“模型供应商抽象层”，那么 `coding-agent` 里的 `ModelRuntime` 就是“面向实际产品运行的模型/auth facade”。
 
 它解决的问题不是“怎么调用 OpenAI/Anthropic”，而是：
 
-> 在一个长期运行的 Agent 里，如何统一管理内置 provider、自定义 models.json、扩展 provider、API key、OAuth、动态模型列表、可用性检查和真实请求认证。
+> 在一个长期运行的 Agent 里，如何统一管理内置 provider、自定义 `models.json`、扩展 provider、虚拟模型路由、远端模型目录覆盖、API key、OAuth、动态模型列表与真实请求认证。
+
+> **`8d91521bf` 新增的关键组件（源码事实）**：
+> - **虚拟模型（`core/virtual-models.ts`）**：目录项级的逻辑模型，每次请求路由到具体物理模型。会话选择（`model_change`、`agent.state.model`、`ctx.model`）可以指向虚拟模型，`ModelRuntime` 通过 `withVirtualModels()` 将其并入对应 provider 目录；但路由之下的 provider streaming 与 assistant 消息记录只看到物理模型。
+> - **远端目录覆盖（`core/remote-catalog-provider.ts`）**：运行时从 `https://pi.dev` 拉取较新的模型目录覆盖打包/离线 pin（4 秒单次超时 + 重试），让新模型元数据与定价更新不必等待 CLI 发版；Nix 离线构建则使用 `nix/model-catalog.json` 固定快照。
+> - **解析与登录引导（`core/model-resolver.ts`、`core/preferred-providers.ts`、`core/auth-guidance.ts`、`core/radius.ts`）**：细化跨 provider 同名模型消歧、首选供应商排序与认证修复提示。
 
 ## 1. 为什么需要 ModelRuntime
 

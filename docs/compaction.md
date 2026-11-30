@@ -1,5 +1,8 @@
 # pi Compaction：上下文压缩不是删历史，而是写 checkpoint
 
+> 源码锚点：已核对于 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01）。
+> **双主线对照提示**：本文聚焦 `pi-coding-agent`（`core/compaction/`）的 checkpoint 与 branch summary 机制；在主线 B [`@earendil-works/pi-durable`](durable.md) 中，这一思路进一步演进为**后台非阻塞压缩**（`backgroundTokens`，压缩生成期间会话继续响应）、**按模型覆盖阈值**（`modelOverrides`，适配 32k 到 1M 不同窗口）、**按会话覆盖配置**以及并发压缩的 `stale` 切点防回退保护。
+
 这一章看 pi 的 compaction 和 branch summarization。
 
 LLM 的 context window 是有限的。一个 coding agent 跑久了以后，历史消息、工具调用、文件读取结果、错误日志会越来越多。如果只是不断把所有历史塞给模型，迟早会撞上下文上限。

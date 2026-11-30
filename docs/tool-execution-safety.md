@@ -1,5 +1,11 @@
 # pi Tool Execution / Safety：工具调用是 Agent 的执行边界
 
+> 源码锚点：已核对于 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01）。
+> **`8d91521bf` 关键增量（源码事实）**：
+> - **嵌套工具调用（`core/nested-tool-calls.ts` + `@earendil-works/pi-codemode`）**：工具执行期可通过 `ctx.executeTool()` 发起嵌套调用（典型用于 QuickJS-WASM `codemode` 脚本）；`agent-core` 对嵌套调用无感知，由 `AgentSession` 经同一套 `runToolCall` 管线与 hooks 执行，发出带 `parentToolCallId` 的 `tool_execution_*` 事件，并把嵌套记录与 usage 汇总到外层工具结果中；
+> - **Windows 与输出防护（`core/tools/powershell.ts`、`output-accumulator.ts`、`core/output-guard.ts`）**：补齐 PowerShell 执行器与有界输出累计，并在 `output-guard.ts` 接管原始 stdout/stderr 写入防止杂散日志破坏 TUI 或 JSONL RPC 协议流；
+> - **远程执行隔离**：主线 B 通过 [`@earendil-works/pi-env`](durable.md)（SSH 部署 Rust daemon）实现工具远端运行而凭据与存储留在本地。
+
 这一章看 pi 的工具执行系统。
 
 如果说 `agent-core` 负责“模型什么时候该继续思考、什么时候该执行工具”，那 Tool Execution 就是模型真正接触外部世界的边界。读文件、改文件、跑命令、接扩展工具，所有风险和能力都集中在这里。

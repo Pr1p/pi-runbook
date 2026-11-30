@@ -1,33 +1,32 @@
 ﻿# TUI 引擎
 
-> 状态：第一轮理解完成
+> 源码锚点：已对齐 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01）。
 
-pi-tui 是从零写的终端 UI 库，跟 agent 无关。依赖只有两个 npm 包（get-east-asian-width, marked）。
+`pi-tui` 是从零写的终端 UI 库，与 agent 完全解耦。零内部包依赖，直接外部依赖只有 3 个（`get-east-asian-width`、`marked`、`marked-cjk-friendly`）。
 
 ![Pi TUI Engine](assets/tui-engine-map.png)
 
-上图先把 `pi-tui` 理解成独立终端 UI 引擎：组件负责把状态渲染成文本行，diff renderer 只更新变化部分，input/overlay 管交互，`pi-coding-agent` 只是它的一个消费者。
+上图先把 `pi-tui` 理解成独立终端 UI 引擎：组件负责把状态渲染成文本行，差分渲染器只更新变化部分，输入/布局/overlay 管交互，`pi-coding-agent` 只是它的一个消费者。
 
-## 做什么
+## 核心职责
 
 两件事：
 
-1. 把字画到终端上（渲染）
-2. 处理键盘输入（包括中文 IME 支持）
+1. 把组件树高效画到终端上（差分渲染 + 同步输出 + 内联图片）；
+2. 处理键盘、鼠标、滚轮、Bracketed Paste（>10 行粘贴标记）与中文 IME 输入。
 
-## 差分渲染（核心特性）
+## 双渲染器与差分渲染（源码事实）
 
-三策略渲染系统：
+`packages/tui` 通过统一的 `TUI` 接口提供**两种可互换渲染器**：
 
-1. 首次渲染：输出所有行，不清 scrollback
-2. 宽度变化或视口上方有变更：清屏全量重绘
-3. 正常更新：移到第一个变化的行，从那里开始重绘
+| 渲染器 | 源码入口 | 适用场景 |
+| --- | --- | --- |
+| `TuiMainScreen` | `src/tui-main-screen.ts` | 默认主屏模式：保留终端原生 scrollback，三策略差分更新（首帧全输出、宽度/视口上方变更全量重绘、常规仅从首个变化行起局部重绘） |
+| `TuiAltScreen` | `src/tui-alt-screen.ts` | 备用屏模式：应用接管视口滚动（`wheel-scroll.ts` 支持鼠标、触控板与键盘导航）与屏内搜索（`alt-screen-search.ts`） |
 
-所有更新包在 CSI 2026 synchronized output 里（`\x1b[?2026h` ... `\x1b[?2026l`），做原子写入，无闪烁。
+所有写入都包在 CSI 2026 synchronized output（`\x1b[?2026h` ... `\x1b[?2026l`）内实现原子刷屏，避免流式输出时闪烁。
 
-效果：streaming 输出时只更新真正变化的行，写往终端的字节数最少，视觉上更跟手。
-
-## 组件系统
+## 组件、布局与终端能力（源码事实）
 
 ```typescript
 interface Component {
@@ -37,25 +36,15 @@ interface Component {
 }
 ```
 
-内置组件：Text, TruncatedText, Input, Editor, Markdown, Loader, SelectList, SettingsList, Spacer, Image, Box, Container。
-
-### 缓存
-
-组件应该缓存 render 输出，只在 invalidate 后重新生成。这是性能关键。
-
-### Overlay 系统
-
-不替换底层内容的模态层，支持 anchor 定位、百分比定位、margin、focus 管理。
+- **内置组件**：`Text`、`TruncatedText`、`Input`、`Editor`、`Markdown`、`Loader`、`SelectList`、`SettingsList`、`MouseRegion`、`Spacer`、`Image`、`Box`、`Container`、`VStack`、`HStack`、`ScrollView`。
+- **布局与渲染配套**：`layout.ts` / `layout-node.ts`、`terminal-image.ts`（支持 Kitty 与 iTerm2 内联图像协议）、`oklab.ts`（色彩空间处理）、`latex.ts`（LaTeX 片段渲染）、`native-platform.ts`（跨平台原生剪贴板与修饰键）。
+- **缓存原则**：组件应缓存 `render()` 输出，仅在 `invalidate()` 后重算，这是高频 streaming 场景下性能的关键。
+- **Overlay 系统**：不替换底层内容的模态层，支持 anchor 定位、百分比定位、margin 与 focus 管理。
 
 ## 跟 agent 的关系
 
-没有关系。pi-tui 不知道 LLM 是什么，不知道 agent 是什么。pi-coding-agent 把 tui 当成一个显示和输入设备来用。
+没有关系。`pi-tui` 不知道 LLM 或 agent 是什么，`pi-coding-agent` 与 `chord/tui` 只是把它当成显示和输入设备来用。
 
-你可以拿 pi-tui 写任何终端应用——配置面板、聊天软件、终端游戏都行。
+## 为什么自研而非套用现成框架（当前理解）
 
-## 为什么自己写而不用现成框架
-
-- Bubble Tea（Go）：Elm 架构 model-view-update，每次状态变更重算整个 view
-- pi-tui：差分渲染，只更新变化的行
-
-在 streaming 输出高频到达时，pi-tui 写往终端的字节数更少。
+- 相比 Elm 风格全量 view 重算框架（如 Bubble Tea），`pi-tui` 的行级差分渲染 + 组件缓存 + CSI 2026 同步输出在 LLM 高频 token streaming 场景下发往终端的字节数更少、闪烁更低，同时可以在同一套组件树上无缝切换主屏 scrollback 与备用屏全屏交互。

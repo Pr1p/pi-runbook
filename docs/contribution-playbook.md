@@ -1,6 +1,9 @@
 # pi 参与手册
 
-> 状态：初版
+语言：[English](contribution-playbook.en.md) | 中文
+
+> 源码锚点：已核对于 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01，`CONTRIBUTING.md`）。
+> 补充说明（`CONTRIBUTING.md`）：周五至周日提交的 issue 不保证周末即时响应；重大架构规划的公开 RFC 发布在 [rfc.earendil.com/keyword/pi](https://rfc.earendil.com/keyword/pi)。
 > 用途：把 pi 的公开贡献规则、维护者偏好和我们的练习路线整理成可执行手册。
 
 ## 一句话结论

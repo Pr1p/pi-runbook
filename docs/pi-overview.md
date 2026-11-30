@@ -1,5 +1,9 @@
 ﻿# Pi 核心思想概览
 
+语言：[English](pi-overview.en.md) | 中文
+
+> 源码锚点：已核对于 [`8d91521bf`](https://github.com/earendil-works/pi/commit/8d91521bf51a18cb362bfc651ea483bcc92a6914)（2026-12-01）。本文介绍经典四层核心哲学（`pi-ai` / `pi-agent-core` / `pi-tui` / `pi-coding-agent`），这四层仍是当前稳定 CLI 主线（v1.7.0）的骨架；仓库在共享底层之上演进出的 12 包结构与新一代持久化多进程主线（`chord` + `pi-durable` + `pi-env` + `apps/p2~p4`）见 [架构总览](architecture.md)。
+
 ## 一句话定义
 
 pi 是一个开源的 agent 框架，外加一个基于这个框架的 coding agent 实现。不绑定任何模型厂商，用 TypeScript 写，MIT 协议。
