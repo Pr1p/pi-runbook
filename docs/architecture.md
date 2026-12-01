@@ -9,7 +9,7 @@ Pi 是一个 npm workspaces monorepo，当前包含 **12 个 `packages/` 包 + `
 
 ![Pi Monorepo Map](assets/pi-monorepo-map.png)
 
-上图是早期包分组概念图；最新 `8d91521bf` 下的 12 个包和精确依赖方向以下表与 Mermaid 图为准。
+上图按双运行时主线与共享底层概括当前 12 个包和 `apps/p2~p4` 的分组；精确依赖方向见下表与 Mermaid DAG。
 
 ## 十二个包（源码事实）
 

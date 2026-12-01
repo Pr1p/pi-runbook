@@ -14,7 +14,7 @@ Pi's `packages/evals` is not a model leaderboard. It uses real `AgentSession` ru
 
 ![Pi evals](assets/evals-map.png)
 
-The conceptual diagram still holds at the harness layer: evals sit above unit and integration tests and run real `AgentSession` instances with explicit `PI_PROVIDER` / `PI_MODEL`. On top of that harness, the current `packages/evals` adds container sandboxing, paired A/B orchestration, blocked-pair gating, and evidence-checked audits.
+The diagram summarizes the six pillars of `packages/evals`: explicit model verification, the Docker anti-cheat sandbox (root-to-UID `65532` drop), host smoke checks, paired `without_docs` vs `with_docs` lift experiments, blocked-pair gating, and evidence-gated documentation audits.
 
 ## Test layers
 

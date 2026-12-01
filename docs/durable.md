@@ -9,6 +9,8 @@
 
 它的核心铁律只有一句：**Commit before show（先原子落盘，再对外部可见）**——对话记录、模型轮次、工具调用、睡眠定时、外部信号、自定义状态全部走同一条原子提交线；进程半路崩溃或被云平台驱逐（如 Cloudflare Durable Object）后，重新打开存储即可从最后一个 checkpoint 无缝续跑。
 
+![Pi Durable Harness](assets/durable-harness-map.png)
+
 ## 核心对象模型（源码事实）
 
 ```mermaid

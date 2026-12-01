@@ -9,6 +9,8 @@
 
 它不关心 LLM 或提示词，只解决一件事：**让分布在浏览器、终端、服务端、Worker 进程里的对象通过统一契约交互，并在运行期间热重载插件而不重启整个应用。**
 
+![Chord Object Runtime](assets/chord-runtime-map.png)
+
 ## 为什么会出现 Chord（与旧远程栈的分水岭）
 
 早期（`b7bb00b`）的 `pi-protocol` + `pi-client` + `pi-server` 只解决“客户端通过 CBOR 连远程 session”。但当 Pi 开始做“一人一 Pi”的多端常驻应用（`apps/p2` / `p3` / `p4`：一个 server + 每会话独立 worker + Web/TUI/原生壳 + 可修改自扩展的插件）时，出现了单靠 RPC 协议扛不住的需求：

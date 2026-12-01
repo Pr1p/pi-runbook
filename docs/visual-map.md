@@ -7,7 +7,7 @@
 
 ![Pi Agent Harness visual map](assets/pi-visual-map.png)
 
-上图是“中心运行时 + 外围六边界”的概念入口；下面的 Mermaid 版本已按 `8d91521bf` 更新，反映双运行时主线和新增能力包。
+上图已按 `8d91521bf` 更新为双运行时主线与六边界总览；下面的 Mermaid 版本保留为可维护文本版。
 
 ## 中心图：两条运行时主线与六个外围边界
 

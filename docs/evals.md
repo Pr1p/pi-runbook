@@ -14,7 +14,7 @@ Pi 的 `packages/evals` 不是模型排行榜，而是用真实 `AgentSession` �
 
 ![Pi Evals](assets/evals-map.png)
 
-上图作为底层概念仍成立：evals 站在 unit/integration tests 之上，基于真实 `AgentSession` 和显式 `PI_PROVIDER` / `PI_MODEL` 做行为观测。新版 `packages/evals` 在这层 harness 之上进一步把**容器反作弊沙箱、双变体配对编排、缺失门控与审计用例**收口成了外层 runner。
+上图概括了新版 `packages/evals` 的六块核心机制：显式模型核验、容器降权反作弊沙箱、`eval:host` 冒烟、`without_docs` vs `with_docs` 配对消融、blocked-pair 扣留门控，以及带读证断言的文档-源码审计。
 
 ## 测试分层
 

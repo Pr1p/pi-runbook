@@ -82,7 +82,9 @@
 | --- | --- | --- |
 | `pi-visual-map.png` | [架构视觉地图](visual-map.md) | Pi 的整体心智模型是什么？ |
 | `pi-core-architecture.png` | [核心思想概览](pi-overview.md) | 四层架构如何组合？ |
-| `pi-monorepo-map.png` | [架构总览](architecture.md) | monorepo 包边界如何分布？ |
+| `pi-monorepo-map.png` | [架构总览](architecture.md) | 12 个包与 `apps/p2~p4` 如何分成双主线与共享底层？ |
+| `chord-runtime-map.png` | [Chord 对象运行时](chord.md) | 跨进程对象、契约、事务文档与热重载插件如何协作？ |
+| `durable-harness-map.png` | [Pi Durable](durable.md) | 先落盘再展示的 Agent 状态机如何崩溃恢复与编排子 Agent？ |
 | `agent-core-loop-map.png` | [Agent Core](agent-core.md) | agent loop 如何停止、继续和发事件？ |
 | `ai-provider-layer-map.png` | [AI Package](ai-package.md) | 多 provider 如何收敛成统一 LLM 接口？ |
 | `coding-agent-facade-map.png` | [Coding Agent](coding-agent.md) | 产品层如何组合工具、session、TUI 和 extension？ |
@@ -93,7 +95,7 @@
 | `session-backend-map.png` | [SQLite Session Backend](session-backend.md) | SQLite backend 如何拆 repository 和 search？ |
 | `compaction-checkpoints-map.png` | [Compaction](compaction.md) | 上下文压缩为什么是 checkpoint，不是删历史？ |
 | `model-runtime-map.png` | [Model Runtime / Auth](model-runtime-auth.md) | provider、model catalog 和凭据如何汇合？ |
-| `sdk-rpc-surfaces-map.png` | [RPC / SDK](rpc-sdk.md) | SDK、JSONL RPC 和 CBOR remote 如何并存？ |
+| `sdk-rpc-surfaces-map.png` | [RPC / SDK](rpc-sdk.md) | 同进程 SDK、本地 JSONL RPC 与 Chord/Durable 多进程宿主如何分工？ |
 | `protocol-transports-map.png` | [进程间通信协议](protocol-transport.md) | JSONL 与 CBOR 分别服务哪些约束？ |
 | `telemetry-map.png` | [Telemetry](telemetry.md) | 可观测性为什么先做 contract，而不是 exporter？ |
 | `evals-map.png` | [行为评测](evals.md) | evals 如何守住真实 LLM 行为回归？ |

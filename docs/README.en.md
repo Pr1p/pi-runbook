@@ -77,7 +77,9 @@ After this path, you should understand why Pi uses `lgtmi` / `lgtm` gates, what 
 | --- | --- | --- |
 | `pi-visual-map.png` | [Visual architecture map](visual-map.md) | What is the overall mental model of Pi? |
 | `pi-core-architecture.png` | [Core ideas](pi-overview.en.md) | How do the four major layers fit together? |
-| `pi-monorepo-map.png` | [Architecture](architecture.en.md) | How are monorepo packages separated? |
+| `pi-monorepo-map.png` | [Architecture](architecture.en.md) | How do the 12 packages and `apps/p2`–`p4` split across two tracks? |
+| `chord-runtime-map.png` | [Chord object runtime](chord.md) | How do cross-process objects, contracts, stores, and hot-reload facets work? |
+| `durable-harness-map.png` | [Pi Durable](durable.md) | How does a commit-before-show agent state machine recover and run subagents? |
 | `agent-core-loop-map.png` | [Agent Core](agent-core.en.md) | How does the agent loop continue, stop, and emit events? |
 | `ai-provider-layer-map.png` | [AI Package](ai-package.md) | How do many providers become one LLM interface? |
 | `coding-agent-facade-map.png` | [Coding Agent](coding-agent.md) | How does the product layer assemble tools, sessions, TUI, and extensions? |
@@ -88,7 +90,7 @@ After this path, you should understand why Pi uses `lgtmi` / `lgtm` gates, what 
 | `session-backend-map.png` | [SQLite Session Backend](session-backend.md) | How does the SQLite backend separate repository and search? |
 | `compaction-checkpoints-map.png` | [Compaction](compaction.md) | Why is compaction a checkpoint rather than deletion? |
 | `model-runtime-map.png` | [Model Runtime / Auth](model-runtime-auth.md) | How do provider catalogs, models, and credentials meet? |
-| `sdk-rpc-surfaces-map.png` | [RPC / SDK](rpc-sdk.md) | How do SDK, JSONL RPC, and CBOR remote protocol coexist? |
+| `sdk-rpc-surfaces-map.png` | [RPC / SDK](rpc-sdk.md) | How do in-process SDK, local JSONL RPC, and Chord/Durable multi-process hosts split responsibilities? |
 | `protocol-transports-map.png` | [Inter-process protocols](protocol-transport.md) | What constraints are JSONL and CBOR each solving? |
 | `telemetry-map.png` | [Telemetry](telemetry.md) | Why is observability a contract before it is an exporter? |
 | `evals-map.png` | [Evals](evals.en.md) | How do evals protect real LLM behavior? |
